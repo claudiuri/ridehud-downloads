@@ -35,7 +35,7 @@ jobs:
             platform: win
             arch: x64
             app: release/win-unpacked/RideHUD.exe
-          - runner: macos-15
+          - runner: macos-26
             platform: mac
             arch: arm64
             app: release/mac-arm64/RideHUD.app
