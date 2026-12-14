@@ -1,0 +1,139 @@
+name: Build and release RideHUD
+on:
+  push:
+    branches: [main]
+    paths: [release-request.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.request.outputs.tag }}
+      version: ${{ steps.request.outputs.version }}
+      commit: ${{ steps.request.outputs.commit }}
+      build: ${{ steps.request.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate immutable release request
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/prepare.mjs
+  package:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: win
+            arch: x64
+            app: release/win-unpacked/RideHUD.exe
+          - runner: macos-15
+            platform: mac
+            arch: arm64
+            app: release/mac-arm64/RideHUD.app
+          - runner: macos-15-intel
+            platform: mac
+            arch: x64
+            app: release/mac/RideHUD.app
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: claudiuri/ridehud
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: app
+          ssh-key: ${{ secrets.RIDEHUD_SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Verify application version
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node -e "if(require('./package.json').version!==process.env.RELEASE_VERSION)throw new Error('Version mismatch')"
+      - run: npm install --global npm@11.11.0
+      - run: npm ci
+      - run: npm run check
+      - name: Configure published account access
+        env:
+          RIDEHUD_AUTH_URL: ${{ vars.RIDEHUD_AUTH_URL }}
+          RIDEHUD_AUTH_PUBLIC_KEY: ${{ vars.RIDEHUD_AUTH_PUBLIC_KEY }}
+          RIDEHUD_SITE_URL: ${{ vars.RIDEHUD_SITE_URL }}
+        run: node scripts/write-auth-config.mjs
+      - run: npm run build
+      - run: npm run smoke:auth
+      - run: npm run smoke:language
+      - name: Package Windows installer
+        if: matrix.platform == 'win'
+        run: npm exec -- electron-builder --win nsis --x64 --publish never
+      - name: Package macOS installer
+        if: matrix.platform == 'mac'
+        run: npm exec -- electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
+      - name: Verify Mac signature and Bluetooth usage
+        if: matrix.platform == 'mac'
+        env:
+          RIDEHUD_PACKAGED_APP: ${{ matrix.app }}
+        run: |
+          codesign --verify --deep --strict "$RIDEHUD_PACKAGED_APP"
+          plutil -extract NSBluetoothAlwaysUsageDescription raw "$RIDEHUD_PACKAGED_APP/Contents/Info.plist"
+      - name: Verify packaged application and login gate
+        env:
+          RIDEHUD_PACKAGED_APP: ${{ matrix.app }}
+        run: node tests/packaged-auth-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            app/release/*.exe
+            app/release/*.dmg
+            app/release/*.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: debug-${{ matrix.platform }}-${{ matrix.arch }}
+          path: app/artifacts/
+          if-no-files-found: ignore
+          retention-days: 3
+  publish:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+      - name: Validate complete release and calculate checksums
+        run: node scripts/verify-assets.mjs
+      - name: Upload all assets before promoting latest version
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --draft --title "RideHUD $RELEASE_VERSION" --notes-file RELEASE-NOTES.md
+          fi
+          gh release upload "$RELEASE_TAG" installers/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
