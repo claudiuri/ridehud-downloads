@@ -79,6 +79,7 @@ jobs:
       - run: npm run smoke:auth
       - run: npm run smoke:language
       - run: npm run smoke:import --if-present
+      - run: npm run smoke:athlete --if-present
       - name: Package Windows installer
         if: matrix.platform == 'win'
         run: npm exec -- electron-builder --win nsis --x64 --publish never
