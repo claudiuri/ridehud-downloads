@@ -80,6 +80,7 @@ jobs:
       - run: npm run smoke:language
       - run: npm run smoke:import --if-present
       - run: npm run smoke:athlete --if-present
+      - run: npm run smoke:updates --if-present
       - name: Package Windows installer
         if: matrix.platform == 'win'
         run: npm exec -- electron-builder --win nsis --x64 --publish never
@@ -104,6 +105,8 @@ jobs:
             app/release/*.exe
             app/release/*.dmg
             app/release/*.zip
+            app/release/latest.yml
+            app/release/*.exe.blockmap
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -131,7 +134,9 @@ jobs:
           path: installers
           merge-multiple: true
       - name: Validate complete release and calculate checksums
-        run: node scripts/verify-assets.mjs
+        run: |
+          node --test tests/verify-assets.test.mjs
+          node scripts/verify-assets.mjs
       - name: Upload all assets before promoting latest version
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
