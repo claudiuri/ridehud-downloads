@@ -1,5 +1,6 @@
 {
-  "tag": "v0.18.0",
-  "version": "0.18.0",
-  "commit": "4045f90aa7d4dfd066d0f4468e5403692ec18c79"
+  "tag": "v0.19.0",
+  "version": "0.19.0",
+  "commit": "a222bbae55db1f7d900b6958cf4002dcc2506398",
+  "platforms": "windows"
 }
