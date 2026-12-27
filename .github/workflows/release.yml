@@ -17,6 +17,8 @@ jobs:
       version: ${{ steps.request.outputs.version }}
       commit: ${{ steps.request.outputs.commit }}
       build: ${{ steps.request.outputs.build }}
+      matrix: ${{ steps.request.outputs.matrix }}
+      platforms: ${{ steps.request.outputs.platforms }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate immutable release request
@@ -29,20 +31,7 @@ jobs:
     if: needs.prepare.outputs.build == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - runner: windows-latest
-            platform: win
-            arch: x64
-            app: release/win-unpacked/RideHUD.exe
-          - runner: macos-26
-            platform: mac
-            arch: arm64
-            app: release/mac-arm64/RideHUD.app
-          - runner: macos-15-intel
-            platform: mac
-            arch: x64
-            app: release/mac/RideHUD.app
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     name: ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
@@ -74,9 +63,11 @@ jobs:
           RIDEHUD_AUTH_URL: ${{ vars.RIDEHUD_AUTH_URL }}
           RIDEHUD_AUTH_PUBLIC_KEY: ${{ vars.RIDEHUD_AUTH_PUBLIC_KEY }}
           RIDEHUD_SITE_URL: ${{ vars.RIDEHUD_SITE_URL }}
+          RIDEHUD_BILLING_ENABLED: '1'
         run: node scripts/write-auth-config.mjs
       - run: npm run build
       - run: npm run smoke:auth
+      - run: npm run smoke:offline --if-present
       - run: npm run smoke:language
       - run: npm run smoke:import --if-present
       - run: npm run smoke:athlete --if-present
@@ -127,6 +118,7 @@ jobs:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
+      RELEASE_PLATFORMS: ${{ needs.prepare.outputs.platforms }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

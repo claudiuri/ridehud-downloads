@@ -1,13 +1,13 @@
-RideHUD for Windows x64, Mac Apple Silicon and Mac Intel.
+RideHUD 0.19.0 — Windows x64
 
-- Email/password sign-in using your RideHUD account.
-- Structured workouts, workout builder, power zones and progress.
-- Independent desktop overlay, Bluetooth FTMS and heart rate sensors.
-- FIT export with stage laps and optional simulated route.
-- Portuguese and English.
-- Editable repetition groups in the workout builder.
-- In-app update checks, download progress and explicit restart to update on Windows. Mac offers the matching installer download.
+- Interface redesenhada e melhorias no painel de treino e percurso.
+- Login e verificação da assinatura conectados à produção.
+- Acesso offline limitado a 24 horas desde a última verificação válida, respeitando o vencimento do plano ou teste.
+- Um treino em andamento pode ser concluído e salvo durante uma queda de internet.
+- Melhorias na renovação da sessão e recuperação da conexão.
 
-Initial preview: Windows is unsigned; macOS uses ad hoc signing and is not Apple notarized. Workouts and activities are stored locally in your operating system profile. Internet is required to sign in or renew a session. The virtual route uses simulated coordinates, speed and distance.
+Esta versão inclui somente o instalador Windows e os arquivos de atualização automática. A versão para Mac permanece na [release 0.18.0](https://github.com/claudiuri/ridehud-downloads/releases/tag/v0.18.0).
 
-Download through https://ridehud-five.vercel.app. SHA-256 checksums and build metadata are included with this release.
+Treinos e atividades ficam no computador. Uma inicialização sem internet exige conexão para verificar o login. O dispositivo simulado não está disponível na versão publicada. A rota virtual usa coordenadas, velocidade e distância simuladas.
+
+O instalador Windows ainda não possui assinatura comercial. Os arquivos SHA256SUMS.txt e release.json incluem a integridade e o commit desta versão.
