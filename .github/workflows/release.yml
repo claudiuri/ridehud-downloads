@@ -4,8 +4,14 @@ on:
     branches: [main]
     paths: [release-request.json]
   workflow_dispatch:
+    inputs:
+      reuse_run:
+        description: Recover Apple Silicon only; reuse successful Windows and Intel from this run ID
+        type: string
+        required: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: desktop-release
   cancel-in-progress: false
@@ -19,12 +25,14 @@ jobs:
       build: ${{ steps.request.outputs.build }}
       matrix: ${{ steps.request.outputs.matrix }}
       platforms: ${{ steps.request.outputs.platforms }}
+      reuse_run: ${{ steps.request.outputs.reuse_run }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate immutable release request
         id: request
         env:
           GH_TOKEN: ${{ github.token }}
+          REUSE_RUN_ID: ${{ inputs.reuse_run }}
         run: node scripts/prepare.mjs
   package:
     needs: prepare
@@ -113,6 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -123,6 +132,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+      - name: Reuse verified Windows and Intel installers
+        if: needs.prepare.outputs.reuse_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.reuse_run }}
           pattern: installer-*
           path: installers
           merge-multiple: true
