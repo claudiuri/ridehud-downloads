@@ -1,4 +1,4 @@
-RideHUD 0.19.0 — Windows x64
+RideHUD 0.19.1 — Windows x64
 
 - Interface redesenhada e melhorias no painel de treino e percurso.
 - Login e verificação da assinatura conectados à produção.
